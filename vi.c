@@ -661,8 +661,23 @@ static int vi_motion(int vc, int *row, int *off)
 	case 'w':
 	case 'W':
 		mark = mv == 'W';
+		if (vc && cnt == 1)
+			dir = 2;
+		else
+			dir = vi_nlword+1;
+		if (vc == 'c') {
+			/* vim: cw/cW acts like ce/cE (no trailing whitespace) */
+			int prow = *row, poff = *off;
+			for (i = 0; i < cnt; i++)
+				if (lbuf_wordend(xb, mark, dir, row, off))
+					break;
+			if (prow == *row)
+				return mv == 'w' ? 'e' : 'E';
+			*row = prow;
+			*off = poff;
+		}
 		for (i = 0; i < cnt; i++)
-			if (lbuf_wordbeg(xb, mark, vi_nlword+1, row, off))
+			if (lbuf_wordbeg(xb, mark, dir, row, off))
 				break;
 		break;
 	case '(':
@@ -975,7 +990,7 @@ static int vc_motion(int cmd)
 	o2 = o1;
 	if ((mv = vi_motionln(&r2, cmd, vi_arg ? vi_arg : 1)))
 		o2 = -1;
-	else if (!(mv = vi_motion(1, &r2, &o2)))
+	else if (!(mv = vi_motion(cmd, &r2, &o2)))
 		return 0;
 	if (mv < 0)
 		return 0;
